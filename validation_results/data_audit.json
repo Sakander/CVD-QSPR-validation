@@ -1,0 +1,53 @@
+{
+  "rows": 100,
+  "identity_groups": 99,
+  "duplicate_identities": [
+    {
+      "Drug": "Allisartan",
+      "CID": 3961,
+      "SMILES": "CCCCC1=NC(=C(N1CC2=CC=C(C=C2)C3=CC=CC=C3C4=NNN=N4)CO)Cl"
+    },
+    {
+      "Drug": "Losartan",
+      "CID": 3961,
+      "SMILES": "CCCCC1=NC(=C(N1CC2=CC=C(C=C2)C3=CC=CC=C3C4=NNN=N4)CO)Cl"
+    }
+  ],
+  "disconnected_structures": [
+    {
+      "Drug": "Celiprolol hydrochloride",
+      "CID": 42373,
+      "SMILES": "CCN(CC)C(=O)NC1=CC(=C(C=C1)OCC(CNC(C)(C)C)O)C(=O)C.Cl"
+    },
+    {
+      "Drug": "Co-trimoxazole",
+      "CID": 358641,
+      "SMILES": "CC1=CC(=NO1)NS(=O)(=O)C2=CC=C(C=C2)N.COC1=CC(=CC(=C1OC)OC)CC2=CN=C(N=C2N)N"
+    },
+    {
+      "Drug": "Lercanidipine hydrochloride",
+      "CID": 157917,
+      "SMILES": "CC1=C(C(C(=C(N1)C)C(=O)OC(C)(C)CN(C)CCC(C2=CC=CC=C2)C3=CC=CC=C3)C4=CC(=CC=C4)[N+](=O)[O-])C(=O)OC.Cl"
+    },
+    {
+      "Drug": "Nebivolol hydrochloride",
+      "CID": 24866733,
+      "SMILES": "C1CC2=C(C=CC(=C2)F)O[C@H]1[C@@H](CNC[C@H]([C@@H]3CCC4=C(O3)C=CC(=C4)F)O)O.Cl"
+    },
+    {
+      "Drug": "Penta tetranitrate",
+      "CID": 139133571,
+      "SMILES": "CO.CO.CO.CO.CO.C[O-].C1=CC=C2C(=C1)NC(=N2)CN(CC3=NC4=CC=CC=C4N3)CC(CN(CC5=NC6=CC=CC=C6N5)CC7=NC8=CC=CC=C8N7)[O-].[N+](=O)([O-])[O-].[N+](=O)([O-])[O-].[N+](=O)([O-])[O-].[N+](=O)([O-])[O-].[Fe+3].[Fe+3]"
+    }
+  ],
+  "Molar_Ref_equals_CMR": true,
+  "Polar_CMR_ratio_range": [
+    0.39635279789757066,
+    0.3963544535038349
+  ],
+  "status": "PROVISIONAL: identity/chemical-form policy and endpoint provenance require curation",
+  "input_sha256": {
+    "100_Drugs_13_Indices.xlsx": "107978b2062a6b64a90f4328937a0844d3ec8008a38ae64c13be338e6bca2a57",
+    "Drug_Properties_filled (1).xlsx": "866d3294665bb628f28a7cf345c7cd30971370c8b0e9f4473bcb7febb6216073"
+  }
+}

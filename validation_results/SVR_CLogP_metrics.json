@@ -1,0 +1,53 @@
+{
+  "holdout": {
+    "Property": "CLogP",
+    "Model": "SVR",
+    "Evaluation": "holdout",
+    "n_train": 79,
+    "n_test": 21,
+    "R2": 0.019451996400303373,
+    "RMSE": 1.281416715857436,
+    "MAE": 1.0832542455312493,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": -0.9098067395843874,
+    "R2_CI_high": 0.3545152627051424,
+    "RMSE_CI_low": 0.8836188064850833,
+    "RMSE_CI_high": 1.6722382403992293,
+    "MAE_CI_low": 0.8024658748477713,
+    "MAE_CI_high": 1.3929646093440298,
+    "params": {
+      "C": 1,
+      "epsilon": 0.01,
+      "gamma": "auto"
+    },
+    "inner_selection_R2": 0.07891627183309124
+  },
+  "nested": {
+    "Property": "CLogP",
+    "Model": "SVR",
+    "Evaluation": "nested_leave_identity_out",
+    "n_test": 100,
+    "R2": 0.16993573013811147,
+    "RMSE": 1.5882924742460762,
+    "MAE": 1.202359112787554,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": -0.040794618295875766,
+    "R2_CI_high": 0.3647548169298928,
+    "RMSE_CI_low": 1.2684475452750719,
+    "RMSE_CI_high": 1.9142701462513074,
+    "MAE_CI_low": 1.0155281975274435,
+    "MAE_CI_high": 1.4064867627761475
+  },
+  "final": {
+    "Property": "CLogP",
+    "Model": "SVR",
+    "params": {
+      "C": 10,
+      "epsilon": 0.01,
+      "gamma": "scale"
+    },
+    "R2_fit": 0.3876040259107463,
+    "inner_selection_R2": 0.19813748538543796,
+    "convergence_warnings": 0
+  }
+}

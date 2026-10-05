@@ -1,0 +1,55 @@
+{
+  "holdout": {
+    "Property": "tPSA",
+    "Model": "ANN",
+    "Evaluation": "holdout",
+    "n_train": 79,
+    "n_test": 21,
+    "R2": 0.22291824419970607,
+    "RMSE": 25.800945225729674,
+    "MAE": 21.431382109458447,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": -0.8507713972518867,
+    "R2_CI_high": 0.5255953282652241,
+    "RMSE_CI_low": 19.474096044397555,
+    "RMSE_CI_high": 32.0106621273666,
+    "MAE_CI_low": 15.383410576036058,
+    "MAE_CI_high": 28.096777556442028,
+    "params": {
+      "hidden_layer_sizes": [
+        8,
+        4
+      ]
+    },
+    "inner_selection_R2": 0.6463380377226946
+  },
+  "nested": {
+    "Property": "tPSA",
+    "Model": "ANN",
+    "Evaluation": "nested_leave_identity_out",
+    "n_test": 100,
+    "R2": 0.6454430171995522,
+    "RMSE": 33.45916382979203,
+    "MAE": 27.073031424892985,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": -0.2237430348479093,
+    "R2_CI_high": 0.8527570412733213,
+    "RMSE_CI_low": 28.547392461738752,
+    "RMSE_CI_high": 38.20611421233126,
+    "MAE_CI_low": 23.293679478495076,
+    "MAE_CI_high": 30.760401979758964
+  },
+  "final": {
+    "Property": "tPSA",
+    "Model": "ANN",
+    "params": {
+      "hidden_layer_sizes": [
+        8
+      ]
+    },
+    "R2_fit": 0.8878899357863607,
+    "inner_selection_R2": 0.5287664406449344,
+    "convergence_warnings": 49,
+    "trainable_parameters": 121
+  }
+}

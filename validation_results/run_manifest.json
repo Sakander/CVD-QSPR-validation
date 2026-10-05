@@ -1,0 +1,83 @@
+{
+  "seed": 42,
+  "train_rows": 79,
+  "test_rows": 21,
+  "train_groups": 79,
+  "test_groups": 20,
+  "permutations": 50,
+  "bootstrap": 2000,
+  "Python": "3.12.14",
+  "numpy": "2.3.5",
+  "pandas": "2.2.3",
+  "scipy": "1.17.0",
+  "sklearn": "1.8.0",
+  "grid": {
+    "ANN": [
+      {
+        "hidden_layer_sizes": [
+          4
+        ]
+      },
+      {
+        "hidden_layer_sizes": [
+          8
+        ]
+      },
+      {
+        "hidden_layer_sizes": [
+          8,
+          4
+        ]
+      }
+    ],
+    "SVR": [
+      {
+        "C": 1,
+        "epsilon": 0.01,
+        "gamma": "scale"
+      },
+      {
+        "C": 1,
+        "epsilon": 0.01,
+        "gamma": "auto"
+      },
+      {
+        "C": 1,
+        "epsilon": 0.1,
+        "gamma": "scale"
+      },
+      {
+        "C": 1,
+        "epsilon": 0.1,
+        "gamma": "auto"
+      },
+      {
+        "C": 10,
+        "epsilon": 0.01,
+        "gamma": "scale"
+      },
+      {
+        "C": 10,
+        "epsilon": 0.01,
+        "gamma": "auto"
+      },
+      {
+        "C": 10,
+        "epsilon": 0.1,
+        "gamma": "scale"
+      },
+      {
+        "C": 10,
+        "epsilon": 0.1,
+        "gamma": "auto"
+      }
+    ]
+  },
+  "status": "PROVISIONAL: identity/chemical-form policy and endpoint provenance require curation",
+  "input_sha256": {
+    "100_Drugs_13_Indices.xlsx": "107978b2062a6b64a90f4328937a0844d3ec8008a38ae64c13be338e6bca2a57",
+    "Drug_Properties_filled (1).xlsx": "866d3294665bb628f28a7cf345c7cd30971370c8b0e9f4473bcb7febb6216073"
+  },
+  "source_commit": "14b5019a7676db5200b4c9cd0a412c84be138228",
+  "script_sha256": "3a5388af2d2d899425e56b6e56dc7b626836f3c7c871d1184ff7f4120bbffc57"
+}

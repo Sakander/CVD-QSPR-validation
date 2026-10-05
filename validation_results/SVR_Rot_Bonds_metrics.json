@@ -1,0 +1,53 @@
+{
+  "holdout": {
+    "Property": "Rot_Bonds",
+    "Model": "SVR",
+    "Evaluation": "holdout",
+    "n_train": 79,
+    "n_test": 21,
+    "R2": 0.8150271983031423,
+    "RMSE": 1.5570356696819,
+    "MAE": 1.224160082557373,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": 0.5676945287788487,
+    "R2_CI_high": 0.922054000330577,
+    "RMSE_CI_low": 0.9903174704918416,
+    "RMSE_CI_high": 2.1107155417056,
+    "MAE_CI_low": 0.8436971718779631,
+    "MAE_CI_high": 1.6802083434909276,
+    "params": {
+      "C": 10,
+      "epsilon": 0.1,
+      "gamma": "auto"
+    },
+    "inner_selection_R2": 0.5901015519006301
+  },
+  "nested": {
+    "Property": "Rot_Bonds",
+    "Model": "SVR",
+    "Evaluation": "nested_leave_identity_out",
+    "n_test": 100,
+    "R2": 0.7080945926558768,
+    "RMSE": 1.9021020952582963,
+    "MAE": 1.3797501325156245,
+    "valid_bootstrap_draws": 2000,
+    "R2_CI_low": 0.6211223175897419,
+    "R2_CI_high": 0.7851089881148285,
+    "RMSE_CI_low": 1.4981581756259448,
+    "RMSE_CI_high": 2.3514075681488866,
+    "MAE_CI_low": 1.1416097339498241,
+    "MAE_CI_high": 1.6461855098392941
+  },
+  "final": {
+    "Property": "Rot_Bonds",
+    "Model": "SVR",
+    "params": {
+      "C": 10,
+      "epsilon": 0.1,
+      "gamma": "scale"
+    },
+    "R2_fit": 0.7825346593670546,
+    "inner_selection_R2": 0.7274215680059009,
+    "convergence_warnings": 0
+  }
+}

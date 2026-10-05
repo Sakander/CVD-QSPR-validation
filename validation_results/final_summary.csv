@@ -1,0 +1,19 @@
+Property,Model,params,R2_fit,inner_selection_R2,convergence_warnings,trainable_parameters
+LogP,ANN,"{'hidden_layer_sizes': (4,)}",0.6563645857365306,0.2297027550993317,17,61.0
+LogP,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.5607657509517736,0.3567502329122548,0,
+PSA,ANN,"{'hidden_layer_sizes': (4,)}",0.8066003730557585,0.6063255474730767,28,61.0
+PSA,SVR,"{'C': 10, 'epsilon': 0.01, 'gamma': 'scale'}",0.1151649963899336,0.03777856335224106,0,
+MW,ANN,"{'hidden_layer_sizes': (8,)}",0.9768081325916635,0.9375424073470067,112,121.0
+MW,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.4528698642113167,0.3830866421818776,0,
+Rot_Bonds,ANN,"{'hidden_layer_sizes': (8, 4)}",0.908145909839252,0.20672322511406904,42,153.0
+Rot_Bonds,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.7825346593670546,0.7274215680059009,0,
+Polar,ANN,"{'hidden_layer_sizes': (4,)}",0.9790449481723505,0.943173048489911,119,61.0
+Polar,SVR,"{'C': 10, 'epsilon': 0.01, 'gamma': 'scale'}",0.8416559925197531,0.653949815950285,0,
+tPSA,ANN,"{'hidden_layer_sizes': (8,)}",0.8878899357863607,0.5287664406449344,49,121.0
+tPSA,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.13573646362830505,0.063055918997865,0,
+CLogP,ANN,"{'hidden_layer_sizes': (4,)}",0.4244816841601352,-0.04948439392142645,36,61.0
+CLogP,SVR,"{'C': 10, 'epsilon': 0.01, 'gamma': 'scale'}",0.3876040259107463,0.19813748538543796,0,
+CMR,ANN,"{'hidden_layer_sizes': (4,)}",0.9711351407966513,0.9403639977827205,76,61.0
+CMR,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.7232264411764308,0.5877614428309788,0,
+LogS,ANN,"{'hidden_layer_sizes': (4,)}",0.619854316726426,0.46005786242860924,48,61.0
+LogS,SVR,"{'C': 10, 'epsilon': 0.1, 'gamma': 'scale'}",0.6314234679452804,0.4643530169115142,0,

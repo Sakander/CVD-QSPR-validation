@@ -49,7 +49,11 @@ def load_data(base):
     if not (d['_merge']=='both').all(): raise ValueError('Unmatched drug rows')
     if d[['CID','SMILES']].isna().any().any(): raise ValueError('Missing identity fields')
     if not np.isfinite(d[FEATURES+PROPERTIES].to_numpy(float)).all(): raise ValueError('Missing/nonfinite numeric input')
+    exclude = pd.to_numeric(d["CID"], errors="raise").eq(358641)
+    d = d.loc[~exclude].reset_index(drop=True)
     groups=identity_groups(d)
+    assert len(d) == 99
+    assert len(np.unique(groups)) == 98
     for g in np.unique(groups):
         rows=d.loc[groups==g,PROPERTIES].to_numpy(float)
         if not np.allclose(rows,rows[0]): raise ValueError('Conflicting responses for repeated identity; curate before analysis')

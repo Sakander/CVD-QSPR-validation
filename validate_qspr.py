@@ -21,6 +21,8 @@ from sklearn.exceptions import ConvergenceWarning
 from joblib import Parallel, delayed
 from reviewer2_additions import applicability_domain_reports, linear_regression_reports
 from reviewer5_benchmark import build_conventional_descriptors, run_conventional_benchmark
+from consolidated_checks import descriptor_preflight, run_scaffold_validation
+from regenerate_artifacts import generate_artifacts
 
 SEED=42
 FEATURES=['Randic','General Randic','M1','M2','GA','AG','AZ','Harmonic','Sombor','Forgotten','ESO','SCI','General SCI']
@@ -29,7 +31,9 @@ GRIDS={'ANN':[{'hidden_layer_sizes':a} for a in [(4,),(8,),(8,4)]],
        'SVR':[{'C':c,'epsilon':e,'gamma':g} for c in [1,10] for e in [.01,.1] for g in ['scale','auto']]}
 
 def dump(path,obj):
-    Path(path).write_text(json.dumps(obj,indent=2,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x)))
+    path=Path(path);temporary=path.with_suffix(path.suffix+'.tmp')
+    temporary.write_text(json.dumps(obj,indent=2,allow_nan=False,default=lambda x:x.item() if isinstance(x,np.generic) else str(x)))
+    temporary.replace(path)
 
 def identity_groups(d):
     # Union identical CID OR exact SMILES. This is not chemical standardization.
@@ -124,6 +128,9 @@ def bootstrap(y,p,g,B,seed):
 
 def main_evaluation(d,g,prop,family,train,test,out,B,features=None):
     features=FEATURES if features is None else features
+    prefix=Path(out)/(family+'_'+prop)
+    if all(Path(str(prefix)+suffix).exists() for suffix in ['_metrics.json','_folds.json','_predictions.csv']):
+        return json.loads(Path(str(prefix)+'_metrics.json').read_text())
     X=d[features].to_numpy(float);y=d[prop].to_numpy(float);warning_count=0
     # HOLD-OUT BRANCH: fit using training only. No full-data tuning result used here.
     hp,params,inner,wc=evaluate_fold(X,y,g,train,test,family);warning_count+=wc
@@ -145,15 +152,17 @@ def main_evaluation(d,g,prop,family,train,test,out,B,features=None):
         widths=[len(features)]+list(pr['hidden_layer_sizes'])+[1]
         final['trainable_parameters']=sum((a+1)*b for a,b in zip(widths[:-1],widths[1:]))
     prefix=out/(family+'_'+prop)
-    dump(str(prefix)+'_metrics.json',{'holdout':hold,'nested':loo,'final':final})
     dump(str(prefix)+'_folds.json',folds)
     pred=d[['Drug','CID']].copy();pred['identity_group']=g;pred['observed']=y;pred['nested_prediction']=lp
     pred['full_fit_prediction']=fitted;pred['holdout_prediction']=np.nan;pred.loc[test,'holdout_prediction']=hp
     pred.to_csv(str(prefix)+'_predictions.csv',index=False)
+    dump(str(prefix)+'_metrics.json',{'holdout':hold,'nested':loo,'final':final})
     print(f'DONE {family} {prop}: nested Q2={loo["R2"]:.4f}; holdout R2={hold["R2"]:.4f}',flush=True)
     return {'holdout':hold,'nested':loo,'final':final}
 
 def permutation_run(d,g,prop,family,run,out):
+    checkpoint=out/f'{family}_{prop}_perm_{run:03d}.json'
+    if checkpoint.exists(): return json.loads(checkpoint.read_text())
     X=d[FEATURES].to_numpy(float);y=d[prop].to_numpy(float).copy();unique=np.unique(g)
     if run:
         # Exchange one response per identity. Repeated aliases remain together.
@@ -175,6 +184,9 @@ def repeated_holdout_validation(d,g,out,repeats=20,features=None):
     """
     if repeats < 2: raise ValueError('Use at least two repeated hold-out splits')
     dest=Path(out)/'repeated_holdout';dest.mkdir(parents=True,exist_ok=True)
+    if all((dest/name).exists() for name in ['complete.json','repeat_metrics.csv','summary.csv','test_predictions.csv','split_assignments.csv']):
+        cached=pd.read_csv(dest/'repeat_metrics.csv')
+        if len(cached)==repeats*len(PROPERTIES)*2: return cached
     features=FEATURES if features is None else features
     X=d[features].to_numpy(float);results=[];predictions=[];assignments=[]
     for repeat in range(repeats):
@@ -203,6 +215,7 @@ def repeated_holdout_validation(d,g,out,repeats=20,features=None):
     summary.reset_index().to_csv(dest/'summary.csv',index=False)
     pd.concat(predictions,ignore_index=True).to_csv(dest/'test_predictions.csv',index=False)
     pd.concat(assignments,ignore_index=True).to_csv(dest/'split_assignments.csv',index=False)
+    dump(dest/'complete.json',{'repeats':repeats,'status':'complete'})
     return scores
 
 
@@ -211,16 +224,26 @@ def main():
     ap.add_argument('--out',type=Path,default=Path('validation_results_curated'));ap.add_argument('--jobs',type=int,default=8)
     ap.add_argument('--permutations',type=int,default=50);ap.add_argument('--bootstrap',type=int,default=2000)
     ap.add_argument('--repeats',type=int,default=20)
+    ap.add_argument('--resume',action='store_true',help='Resume an interrupted run only when inputs, analysis scripts and settings match its manifest.')
     ap.add_argument('--allow-provisional',action='store_true',help='Deprecated compatibility option; no longer required.')
     args=ap.parse_args()
     if args.repeats < 2 or args.permutations < 2 or args.bootstrap < 20 or args.jobs == 0:
         ap.error('Require repeats >= 2, permutations >= 2, bootstrap >= 20, jobs != 0')
-    if args.out.exists() and any(args.out.iterdir()):
+    if args.out.exists() and any(args.out.iterdir()) and not args.resume:
         ap.error('Output directory must be empty. Choose a new --out to preserve prior results.')
     d,g,audit=load_data(args.data_dir)
     # Fail on a missing RDKit dependency or invalid SMILES before expensive fits.
     conventional,descriptor_protocol=build_conventional_descriptors(d,g)
-    args.out.mkdir(parents=True,exist_ok=True);dump(args.out/'data_audit.json',audit)
+    script_names=['validate_qspr.py','reviewer2_additions.py','reviewer5_benchmark.py','consolidated_checks.py']
+    signature={'provenance_sha256':hashlib.sha256((args.data_dir/'provenance/retrospective_verification_sources.zip').read_bytes()).hexdigest(),'inputs':audit['input_sha256'],'analysis_scripts':{name:hashlib.sha256((Path(__file__).parent/name).read_bytes()).hexdigest() for name in script_names},
+        'permutations':args.permutations,'bootstrap':args.bootstrap,'repeats':args.repeats,
+        'runtime':{name:version(name) for name in ['numpy','pandas','scipy','scikit-learn','joblib','rdkit']}}
+    signature_path=args.out/'analysis_signature.json'
+    if args.resume:
+        if not signature_path.exists() or json.loads(signature_path.read_text())!=signature:
+            ap.error('Resume rejected: input, analysis-code, runtime or protocol settings changed. Use a separate output directory.')
+    args.out.mkdir(parents=True,exist_ok=True);dump(signature_path,signature);dump(args.out/'data_audit.json',audit)
+    scaffold_groups=descriptor_preflight(d,g,args.out,FEATURES,args.data_dir)
     conventional.to_csv(args.out/'conventional_descriptor_inputs.csv',index=False)
     dump(args.out/'conventional_descriptor_protocol.json',descriptor_protocol)
     train,test=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=SEED).split(d,groups=g))
@@ -240,7 +263,7 @@ def main():
        'permutation_seeds':[SEED+1000+r for r in range(1,args.permutations+1)],
        'bootstrap_seeds':{'nested':SEED+100,'holdout':SEED+200},
        'script_sha256':{name:hashlib.sha256((Path(__file__).parent/name).read_bytes()).hexdigest()
-                        for name in ['validate_qspr.py','reviewer2_additions.py','reviewer5_benchmark.py']}})
+                        for name in script_names}})
     jobs=[(p,m) for p in PROPERTIES for m in ['ANN','SVR']]
     result=Parallel(n_jobs=args.jobs)(delayed(main_evaluation)(d,g,p,m,train,test,args.out,args.bootstrap) for p,m in jobs)
     for label in ['holdout','nested','final']:pd.DataFrame([r[label] for r in result]).to_csv(args.out/(label+'_summary.csv'),index=False)
@@ -255,11 +278,16 @@ def main():
     pd.DataFrame(summary).to_csv(args.out/'permutation_summary.csv',index=False)
     repeated_holdout_validation(d,g,args.out,repeats=args.repeats)
     print('Starting single-descriptor linear regressions and residual diagnostics',flush=True)
-    linear_regression_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,
-        bootstrap_fn=bootstrap,bootstrap_draws=args.bootstrap,seed=SEED)
-    applicability_domain_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,k=5,quantile=.95)
+    if not (args.out/'linear_regressions/complete.json').exists():
+        linear_regression_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,
+            bootstrap_fn=bootstrap,bootstrap_draws=args.bootstrap,seed=SEED)
+        dump(args.out/'linear_regressions/complete.json',{'status':'complete'})
+    if not (args.out/'applicability_domain/domain_protocol.json').exists():
+        applicability_domain_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,k=5,quantile=.95)
     run_conventional_benchmark(d,g,train,test,args.out,conventional,PROPERTIES,
         args.bootstrap,args.repeats,args.jobs,main_evaluation,repeated_holdout_validation)
+    run_scaffold_validation(d,g,scaffold_groups,conventional,FEATURES,PROPERTIES,args.out,args.bootstrap,args.jobs,evaluate_fold,metrics,bootstrap)
+    generate_artifacts(d,g,args.out,FEATURES,PROPERTIES,args.data_dir)
     dump(args.out/'completion.json',{'status':'COMPLETE','rows':len(d),'identity_groups':len(np.unique(g)),
         'note':'Assess numerical results and convergence warnings before manuscript use.'})
     print('COMPLETE',flush=True)

@@ -120,5 +120,19 @@ if out is not None:
         assert (paired['Delta_'+metric+'_CI_low']<=paired['Delta_'+metric+'_CI_high']).all()
     assert len(pd.read_csv(dest/'repeated_paired_differences.csv'))==manifest['repeated_holdout']['repeats']*len(v.PROPERTIES)*2
     print('PASS: conventional inputs, prediction metrics, identical outer/repeated splits and paired comparison differences')
+    descriptor_checks=pd.read_csv(out/'descriptor_audit/descriptor_recalculation_checks.csv')
+    assert len(descriptor_checks)==len(d)*len(v.FEATURES) and descriptor_checks.pass_4decimal_rounding.all()
+    assert len(pd.read_csv(out/'descriptor_audit/endpoint_recalculation_checks.csv'))==7*len(d)
+    assert len(pd.read_csv(out/'descriptor_audit/retrieved_endpoint_source_checks.csv'))==2*len(d)
+    scaffolds=pd.read_csv(out/'descriptor_audit/scaffold_assignments.csv')
+    assert len(pd.read_csv(out/'scaffold_validation/summary.csv'))==2*2*len(v.PROPERTIES)
+    for path in (out/'scaffold_validation').glob('*.json'):
+        for fold in json.loads(path.read_text())['folds']:
+            aa,bb=fold['train_rows'],fold['test_rows']
+            assert set(g[aa]).isdisjoint(g[bb])
+            assert set(scaffolds.scaffold_group.iloc[aa]).isdisjoint(scaffolds.scaffold_group.iloc[bb])
+    assert json.loads((out/'manuscript_artifacts/numeric_checks.json').read_text())['status']=='PASS'
+    print('PASS: descriptor/source checks, scaffold disjointness and numerical manuscript exports')
+
 else:
     print('Saved-result checks skipped: pass --results-dir after the consolidated rerun.')

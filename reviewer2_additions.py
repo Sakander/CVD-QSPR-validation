@@ -188,6 +188,7 @@ def applicability_domain_reports(d, g, train, test, out, features, properties,
                 "scaling": "StandardScaler fitted on unique training identities only",
                 "scope": "Descriptor-space coverage; not a chemical-similarity or 3D guarantee",
                 "interpretation": "Flags only. No compounds removed. Threshold not tuned to test errors.",
+                "outside_domain_policy": "Flag as descriptor-space extrapolation; do not describe as validated reliable estimates. Report separately and require further validation before application.",
                 "input_table_sha256": hashlib.sha256(pd.util.hash_pandas_object(
                     d[["Drug", "CID"] + list(features) + list(properties)], index=False
                 ).values.tobytes()).hexdigest()}

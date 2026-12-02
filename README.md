@@ -15,6 +15,7 @@ python -m pip install -r requirements-validation.txt
 python test_validation.py
 python test_reviewer2_additions.py
 python test_reviewer5_benchmark.py
+python test_consolidated.py
 ```
 
 Checks use the current inputs, small isolation/integration fits and temporary verification outputs. They do not launch the complete ANN/SVR or permutation analyses.
@@ -38,3 +39,21 @@ The workbooks retain 100 raw records. The loader excludes Co-trimoxazole (CID 35
 The conventional benchmark is included automatically in the consolidated command above. It calculates a predefined 13-descriptor structural panel from SMILES using pinned RDKit 2026.03.6, excluding endpoint-equivalent descriptors and components of the derived-target formulae. Both descriptor sets use the same ANN/SVR grids, nested outer folds, original hold-out and 20 repeated splits. Prediction comparisons include paired identity-group bootstrap intervals. New outputs are in `validation_results_curated/conventional_descriptor_benchmark/`; `paired_comparison.csv` is the main comparison table. No manual Excel changes or second run command are needed.
 
 The repeated analysis uses random identity-group splits, not chemical/scaffold clustering. The benchmark covers a specified conventional 2D structural panel; it does not add external data, 3D representations or a larger dataset. Numerical conclusions and manuscript revisions remain pending the full run.
+
+## Consolidated review coverage and numerical exports
+
+[REVIEWER_COVERAGE.md](REVIEWER_COVERAGE.md) maps all five reports to the frozen analyses or the agreed editorial/limitation responses. The run also verifies all 13 indices from explicit molecular graphs, checks calculated/derived targets and retrieved endpoints against archived official-source evidence, regenerates descriptor correlations/VIFs and performs five-fold scaffold-separated internal evaluation for both representations. This is not a genuinely independent external dataset.
+
+Numerical LaTeX/CSV tables, fitted equations and 300-dpi PNG/vector PDF figures are written to `validation_results_curated/manuscript_artifacts/`. Reformat these saved results without model fitting:
+
+```bash
+python regenerate_artifacts.py --data-dir . --results-dir validation_results_curated
+```
+
+An interrupted run can resume completed checkpoints with the same analysis/data/runtime signature:
+
+```bash
+python validate_qspr.py --data-dir . --out validation_results_curated --jobs 1 --permutations 50 --bootstrap 2000 --repeats 20 --resume
+```
+
+Do not change model settings or inputs mid-run. The provenance archive holds retrospective verification records, not unavailable original historical downloads. Nonconverged ANN fits remain counted/disclosed under the fixed stopping policy; the code does not claim to prove absence of overfitting. No later editorial reformatting requires refitting the saved models.

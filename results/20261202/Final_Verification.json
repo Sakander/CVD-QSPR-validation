@@ -1,0 +1,15 @@
+{
+  "status": "PASS",
+  "analysis_commit": "788b462fac29034e3f5a33e27bd4b6e5a6da7e68",
+  "rows": 99,
+  "identity_groups": 98,
+  "scaffold_groups": 76,
+  "scientific_run_complete": true,
+  "saved_results_checks": "All PASS",
+  "latex_compile": "Not verified; compiler support resources unavailable",
+  "presentation_export_sha256": "f4dc3bbeab87826c9f1169ab39c8d89b22ab6cca085ceabdb5347d884ac51ed5",
+  "input_sha256": {
+    "100_Drugs_13_Indices.xlsx": "dade3c0a986eb534c0d8120d172872f2bddef43a6822c823b15049e285933a34",
+    "Drug_Properties_filled (1).xlsx": "41e7279c70b513fbc1a0e1e7d7c8a406ee6e7a16a076a72874a936a55025ffd9"
+  }
+}

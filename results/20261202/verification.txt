@@ -1,0 +1,6 @@
+PASS: identity isolation, outer-target noninterference, training-only scaler
+PASS: all saved outer folds isolated and complete; all metrics independently recomputed
+PASS: permutation/baseline evaluations present; all p-values recomputed
+PASS: repeated splits isolated and reproducible; repeated metrics independently recomputed; Reviewer 2 reports present
+PASS: conventional inputs, prediction metrics, identical outer/repeated splits and paired comparison differences
+PASS: descriptor/source checks, scaffold disjointness and numerical manuscript exports

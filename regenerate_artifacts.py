@@ -123,7 +123,7 @@ def generate_artifacts(d,g,out,features,properties,base):
     for family,n in [('ANN',6),('SVR',7)]:
         frame=final[final.Model==family][['Property','R2_fit']].merge(nested[nested.Model==family][['Property','R2']],on='Property')
         fig,ax=plt.subplots(figsize=(7,6));ax.scatter(frame.R2_fit,frame.R2)
-        for r in frame.itertuples():ax.annotate(r.Property,(r.R2_fit,r.R2),xytext=(4,4),textcoords='offset points',fontsize=9)
+        for r in frame.itertuples():ax.annotate(r.Property.replace('_','-'),(r.R2_fit,r.R2),xytext={'Polar':(-8,15),'CMR':(-35,-18),'MW':(8,-18)}.get(r.Property,(4,4)),textcoords='offset points',fontsize=9)
         ax.axhline(0,color='grey',ls='--');ax.set(xlabel='Full-data fitting R2',ylabel='Nested identity-grouped Q2',title=f'{family}: fitting and nested validation')
         save_figure(fig,figures,f'Figure{n}_{family}_performance')
         captions[str(n)]=f'{family} descriptive full-data fitting R2 versus Q2 from pooled predictions across {len(np.unique(g))} nested identity-group outer folds; training-only tuning/scaling.'
@@ -158,18 +158,33 @@ def generate_artifacts(d,g,out,features,properties,base):
         for ax in axes.ravel()[len(features):]:ax.set_visible(False)
         fig.suptitle(f'{dictionary[prop]}: descriptive single-descriptor regressions')
         save_figure(fig,figures,f'Figure2_{prop}_regressions')
+        # Readable four-panel parts are provided in addition to the overview.
+        for part,start in enumerate(range(0,len(features),4),1):
+            fig,axes=plt.subplots(2,2,figsize=(8,7))
+            short_units={'PSA':'angstrom^2','tPSA':'angstrom^2','MW':'g/mol','Polar':'angstrom^3','CMR':'cm^3/mol','Rot_Bonds':'count','LogS':'dimensionless'}.get(prop,'dimensionless')
+            block=features[start:start+4]
+            for ax,feature in zip(axes.ravel(),block):
+                x=d[feature].to_numpy(float);y=d[prop].to_numpy(float);row=data.loc[feature];order=np.argsort(x)
+                ax.scatter(x,y,s=13);ax.plot(x[order],row.intercept+row.slope*x[order],color='red',lw=1)
+                ax.set(xlabel=feature,ylabel=f'{prop.replace("_","-")} ({short_units})')
+                ax.tick_params(labelsize=9)
+            for ax in axes.ravel()[len(block):]:ax.set_visible(False)
+            fig.suptitle(f'{dictionary[prop]}: part {part}',fontsize=12)
+            save_figure(fig,figures,f'Figure2_{prop}_part{part}')
+
     captions['2']='Separate single-descriptor OLS fitted lines for the modelling subset, using reference computational responses; panels are descriptive, not predictive validation. Units appear on response axes.'
     captions['3']='Absolute Pearson correlation rankings calculated descriptively on the modelling subset, one descriptor-response pair at a time; not model-based feature importance or a selection criterion.'
     fig,ax=plt.subplots(figsize=(10,10));ax.set_axis_off()
     blocks=[('Frozen input table',f'{len(d)} records / {len(np.unique(g))} identity groups; exclude Co-trimoxazole'),
         ('Paired representations','13 topological indices and 13 conventional structural descriptors'),
-        ('Training-only selection','Inner grouped 5-fold CV; StandardScaler fitted inside training folds'),
-        ('Predictive evaluation',f'{len(np.unique(g))} nested outer folds; original and 20 repeated grouped hold-outs'),
-        ('Robustness and reporting','Matched Y-randomization; paired bootstrap CIs; scaffold-separated internal validation; domain flags')]
+        ('Define outer training/test splits',f'{len(np.unique(g))} identity-group folds; internal hold-out; 20 repeats; 5 scaffold folds'),
+        ('Within each outer training set','Inner grouped 5-fold tuning with training-only scaling; refit on outer training data'),
+        ('Predict held-out records','Outer test records never enter preprocessing or model selection; pool outer predictions'),
+        ('Robustness and reporting','Matched Y-randomization; paired bootstrap intervals; applicability-domain flags')]
     for i,(title,text) in enumerate(blocks):
-        y=.93-i*.19;ax.add_patch(FancyBboxPatch((.03,y-.12),.94,.12,boxstyle='round,pad=.015',facecolor='#EAF2F8',edgecolor='#245A81'))
-        ax.text(.5,y-.03,title,ha='center',weight='bold',fontsize=12);ax.text(.5,y-.08,text,ha='center',fontsize=9,wrap=True)
-        if i<len(blocks)-1:ax.annotate('',xy=(.5,y-.18),xytext=(.5,y-.135),arrowprops={'arrowstyle':'->'})
+        y=.97-i*.16;ax.add_patch(FancyBboxPatch((.03,y-.115),.94,.115,boxstyle='round,pad=.012',facecolor='#EAF2F8',edgecolor='#245A81'))
+        ax.text(.5,y-.028,title,ha='center',weight='bold',fontsize=11);ax.text(.5,y-.076,text,ha='center',fontsize=8.5,wrap=True)
+        if i<len(blocks)-1:ax.annotate('',xy=(.5,y-.147),xytext=(.5,y-.129),arrowprops={'arrowstyle':'->'})
     save_figure(fig,figures,'Figure5_pipeline');captions['5']='Prespecified workflow. Inner selection is repeated within every outer training set. Y-randomization and descriptor-domain reports refer to topological models; paired benchmark and scaffold evaluation include both representations.'
     (dest/'figure_captions.json').write_text(json.dumps(captions,indent=2))
     # Export workbook metadata without changing or simplifying the curated workbooks.

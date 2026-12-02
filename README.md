@@ -4,7 +4,7 @@ Structure-property analysis of CAD-related and cardiovascular therapy drugs.
 
 The runnable protocol is in [VALIDATION_README.md](VALIDATION_README.md). It includes nested identity-grouped ANN/SVR validation, an internal hold-out, Y-randomization, paired identity-group bootstrap intervals, repeated grouped hold-outs, training-only descriptor applicability domains, regenerated single-descriptor linear regressions with residual diagnostics, and a conventional structural descriptor benchmark on identical validation splits.
 
-**Results status:** `validation_results/` contains historical outputs from the earlier 100-record analysis. They do not describe the current corrected modelling dataset. The revised consolidated run and manuscript updates remain pending. The new analyses have code-level checks; these are not new manuscript results.
+**Results status:** `validation_results/` contains historical outputs from the earlier 100-record analysis. They do not describe the current corrected modelling dataset. The corrected-data consolidated run completed on 2 December 2026 and passed saved-result verification. Current numerical results, predictions, LaTeX tables and the manuscript-change guide are in [results/20261202](results/20261202/README.md). Manuscript integration and justified responses remain pending. Do not mix these outputs with the historical results.
 
 ## Install and check
 

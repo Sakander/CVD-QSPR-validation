@@ -20,6 +20,7 @@ from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
 from sklearn.exceptions import ConvergenceWarning
 from joblib import Parallel, delayed
 from reviewer2_additions import applicability_domain_reports, linear_regression_reports
+from reviewer5_benchmark import build_conventional_descriptors, run_conventional_benchmark
 
 SEED=42
 FEATURES=['Randic','General Randic','M1','M2','GA','AG','AZ','Harmonic','Sombor','Forgotten','ESO','SCI','General SCI']
@@ -121,8 +122,9 @@ def bootstrap(y,p,g,B,seed):
     for j,k in enumerate(['R2','RMSE','MAE']): out[k+'_CI_low'],out[k+'_CI_high']=np.quantile(a[:,j],[.025,.975]).tolist()
     return out
 
-def main_evaluation(d,g,prop,family,train,test,out,B):
-    X=d[FEATURES].to_numpy(float);y=d[prop].to_numpy(float);warning_count=0
+def main_evaluation(d,g,prop,family,train,test,out,B,features=None):
+    features=FEATURES if features is None else features
+    X=d[features].to_numpy(float);y=d[prop].to_numpy(float);warning_count=0
     # HOLD-OUT BRANCH: fit using training only. No full-data tuning result used here.
     hp,params,inner,wc=evaluate_fold(X,y,g,train,test,family);warning_count+=wc
     hold={'Property':prop,'Model':family,'Evaluation':'holdout','n_train':len(train),'n_test':len(test),**metrics(y[test],hp),
@@ -140,7 +142,7 @@ def main_evaluation(d,g,prop,family,train,test,out,B):
     final={'Property':prop,'Model':family,'params':pr,'R2_fit':float(r2_score(y,fitted)),
            'inner_selection_R2':sc,'convergence_warnings':warning_count}
     if family=='ANN':
-        widths=[13]+list(pr['hidden_layer_sizes'])+[1]
+        widths=[len(features)]+list(pr['hidden_layer_sizes'])+[1]
         final['trainable_parameters']=sum((a+1)*b for a,b in zip(widths[:-1],widths[1:]))
     prefix=out/(family+'_'+prop)
     dump(str(prefix)+'_metrics.json',{'holdout':hold,'nested':loo,'final':final})
@@ -165,7 +167,7 @@ def permutation_run(d,g,prop,family,run,out):
     dump(out/f'{family}_{prop}_perm_{run:03d}.json',record)
     return record
 
-def repeated_holdout_validation(d,g,out,repeats=20):
+def repeated_holdout_validation(d,g,out,repeats=20,features=None):
     """Identical group-separated test splits for every property and model.
 
     Each split repeats training-only hyperparameter selection. Mean +/- SD across
@@ -173,7 +175,8 @@ def repeated_holdout_validation(d,g,out,repeats=20):
     """
     if repeats < 2: raise ValueError('Use at least two repeated hold-out splits')
     dest=Path(out)/'repeated_holdout';dest.mkdir(parents=True,exist_ok=True)
-    X=d[FEATURES].to_numpy(float);results=[];predictions=[];assignments=[]
+    features=FEATURES if features is None else features
+    X=d[features].to_numpy(float);results=[];predictions=[];assignments=[]
     for repeat in range(repeats):
         seed=SEED+repeat
         train,test=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=seed).split(d,groups=g))
@@ -215,7 +218,11 @@ def main():
     if args.out.exists() and any(args.out.iterdir()):
         ap.error('Output directory must be empty. Choose a new --out to preserve prior results.')
     d,g,audit=load_data(args.data_dir)
+    # Fail on a missing RDKit dependency or invalid SMILES before expensive fits.
+    conventional,descriptor_protocol=build_conventional_descriptors(d,g)
     args.out.mkdir(parents=True,exist_ok=True);dump(args.out/'data_audit.json',audit)
+    conventional.to_csv(args.out/'conventional_descriptor_inputs.csv',index=False)
+    dump(args.out/'conventional_descriptor_protocol.json',descriptor_protocol)
     train,test=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=SEED).split(d,groups=g))
     assert not set(g[train])&set(g[test])
     assignments=d[['Drug','CID','SMILES']].copy();assignments['identity_group']=g;assignments['split']='train';assignments.loc[test,'split']='test'
@@ -229,10 +236,11 @@ def main():
        'repeated_holdout':{'repeats':args.repeats,'seeds':list(range(SEED,SEED+args.repeats)),'test_fraction_groups':.2},
        'domain':{'k':5,'training_distance_quantile':.95},
        'linear_regressions':'13 separate univariate OLS fits per property; training-only nested descriptor selection',
+       'conventional_benchmark':descriptor_protocol,
        'permutation_seeds':[SEED+1000+r for r in range(1,args.permutations+1)],
        'bootstrap_seeds':{'nested':SEED+100,'holdout':SEED+200},
        'script_sha256':{name:hashlib.sha256((Path(__file__).parent/name).read_bytes()).hexdigest()
-                        for name in ['validate_qspr.py','reviewer2_additions.py']}})
+                        for name in ['validate_qspr.py','reviewer2_additions.py','reviewer5_benchmark.py']}})
     jobs=[(p,m) for p in PROPERTIES for m in ['ANN','SVR']]
     result=Parallel(n_jobs=args.jobs)(delayed(main_evaluation)(d,g,p,m,train,test,args.out,args.bootstrap) for p,m in jobs)
     for label in ['holdout','nested','final']:pd.DataFrame([r[label] for r in result]).to_csv(args.out/(label+'_summary.csv'),index=False)
@@ -250,6 +258,8 @@ def main():
     linear_regression_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,
         bootstrap_fn=bootstrap,bootstrap_draws=args.bootstrap,seed=SEED)
     applicability_domain_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,k=5,quantile=.95)
+    run_conventional_benchmark(d,g,train,test,args.out,conventional,PROPERTIES,
+        args.bootstrap,args.repeats,args.jobs,main_evaluation,repeated_holdout_validation)
     dump(args.out/'completion.json',{'status':'COMPLETE','rows':len(d),'identity_groups':len(np.unique(g)),
         'note':'Assess numerical results and convergence warnings before manuscript use.'})
     print('COMPLETE',flush=True)

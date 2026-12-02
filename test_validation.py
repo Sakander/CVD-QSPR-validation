@@ -86,5 +86,39 @@ if out is not None:
                  'linear_regressions/selected_SLR_validation.csv']:
         assert (out/name).exists(), 'Missing Reviewer 2 output: '+name
     print('PASS: repeated splits isolated and reproducible; repeated metrics independently recomputed; Reviewer 2 reports present')
+    from reviewer5_benchmark import build_conventional_descriptors
+    conventional, protocol=build_conventional_descriptors(d,g)
+    assert manifest['conventional_benchmark']['input_sha256']==protocol['input_sha256']
+    assert manifest['conventional_benchmark']['RDKit']==protocol['RDKit']
+    pd.testing.assert_frame_equal(pd.read_csv(out/'conventional_descriptor_inputs.csv'),conventional)
+    dest=out/'conventional_descriptor_benchmark'
+    summary=pd.read_csv(dest/'nested_summary.csv')
+    hold=pd.read_csv(dest/'holdout_summary.csv')
+    assert len(summary)==len(v.PROPERTIES)*2
+    for _,r in summary.iterrows():
+        pred=pd.read_csv(dest/f'{r.Model}_{r.Property}_predictions.csv')
+        np.testing.assert_array_equal(pred.Drug,d.Drug)
+        np.testing.assert_array_equal(pred.identity_group,g)
+        np.testing.assert_allclose(pred.observed,d[r.Property])
+        np.testing.assert_allclose(list(v.metrics(pred.observed,pred.nested_prediction).values()),r[['R2','RMSE','MAE']].to_numpy(float))
+        h=hold[(hold.Model==r.Model)&(hold.Property==r.Property)].iloc[0]
+        top=pd.read_csv(out/f'{r.Model}_{r.Property}_predictions.csv')
+        np.testing.assert_array_equal(pred.holdout_prediction.notna(),top.holdout_prediction.notna())
+        test=pred.dropna(subset=['holdout_prediction'])
+        np.testing.assert_allclose(list(v.metrics(test.observed,test.holdout_prediction).values()),h[['R2','RMSE','MAE']].to_numpy(float))
+        for directory in [out,dest]:
+            folds=json.loads((directory/f'{r.Model}_{r.Property}_folds.json').read_text())
+            assert len(folds)==len(np.unique(g))
+            for fold,group in zip(folds,np.unique(g)):
+                np.testing.assert_array_equal(fold['train_rows'],np.flatnonzero(g!=group))
+                np.testing.assert_array_equal(fold['test_rows'],np.flatnonzero(g==group))
+    pd.testing.assert_frame_equal(assignment,pd.read_csv(dest/'repeated_holdout/split_assignments.csv'))
+    paired=pd.read_csv(dest/'paired_comparison.csv')
+    assert len(paired)==len(v.PROPERTIES)*2*2
+    for metric in ['R2','RMSE','MAE']:
+        np.testing.assert_allclose(paired['Delta_'+metric],paired['Topological_'+metric]-paired['Conventional_'+metric])
+        assert (paired['Delta_'+metric+'_CI_low']<=paired['Delta_'+metric+'_CI_high']).all()
+    assert len(pd.read_csv(dest/'repeated_paired_differences.csv'))==manifest['repeated_holdout']['repeats']*len(v.PROPERTIES)*2
+    print('PASS: conventional inputs, prediction metrics, identical outer/repeated splits and paired comparison differences')
 else:
     print('Saved-result checks skipped: pass --results-dir after the consolidated rerun.')

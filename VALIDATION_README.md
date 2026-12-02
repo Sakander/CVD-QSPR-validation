@@ -14,6 +14,7 @@ Use Python 3.12 and install `requirements-validation.txt` from the root:
 python -m pip install -r requirements-validation.txt
 python test_validation.py
 python test_reviewer2_additions.py
+python test_reviewer5_benchmark.py
 ```
 
 These are verification checks, not the full scientific run. To perform the consolidated analysis when all planned code changes are ready:
@@ -64,6 +65,34 @@ For descriptive manuscript equations select the highest full-data fitting R2 per
 
 For predictive evaluation separately select one descriptor within each outer training set by grouped five-fold pooled squared error, with seed 42 and first-candidate ties. Generate 98 outer-fold predictions and an original hold-out prediction set with training-only descriptor choice. Export selected descriptors, metrics and paired identity-group bootstrap intervals. Thus full-data descriptor selection never feeds the reported predictive scores. Normal Q-Q plots and influence diagnostics require scientific interpretation; the code does not certify OLS assumptions from a single pass/fail test.
 
+## Reviewer 5: conventional structural descriptor comparison
+
+`reviewer5_benchmark.py` is called automatically by the consolidated command. Before model fitting it calculates a fixed **13-descriptor** panel from the same 99 modelling SMILES, using **RDKit 2026.03.6** (`rdkit==2026.3.6`). It never reads endpoint columns to construct predictors, downloads structures, changes the supplied chemical forms, or changes either workbook. SMILES parsing/sanitization and removal of explicit hydrogen atoms are the only additional structure operations. Failure to parse a molecule stops the run before expensive fitting; records are not silently dropped.
+
+| Descriptor | Definition |
+| --- | --- |
+| HeavyAtomCount | Non-hydrogen atom count |
+| NumHDonors | Lipinski hydrogen-bond donor count |
+| NumHAcceptors | Lipinski hydrogen-bond acceptor count |
+| NumHeteroatoms | Lipinski heteroatom count |
+| RingCount | RDKit ring count |
+| NumAromaticRings | Aromatic ring count |
+| FractionCSP3 | Fraction of carbon atoms with sp3 hybridization |
+| NumAmideBonds | Amide bond count |
+| NumSpiroAtoms | Spiro atom count |
+| NumN, NumO, NumS | Separate counts for nitrogen, oxygen and sulfur atoms |
+| NumHalogens | Total F, Cl, Br and I atom count |
+
+All feature names have the prefix `Conv_`. They are predefined counts/fractions, not a subset selected using the observed targets. Preserve the fixed panel across targets and folds; a feature that is constant within a training fold is handled by StandardScaler. The 13 inputs match the number of topological inputs, so the candidate ANN architectures have the same parameter counts. The panel can contain correlated structural counts; no independence claim is made.
+
+**Conservative exclusion policy:** omit all endpoint-equivalent predictors and contributions to their calculation for every target, rather than changing the feature set from one endpoint to another. This excludes molecular weight/exact mass, LogP estimates and contributions, TPSA/PSA estimates and contributions, rotatable-bond count, molar refractivity/polarizability and contributions, calculated solubility, and all supplied property columns. In particular, CMR must not be used to predict its rescaling Polar, and CLogP/MW/Rot_Bonds must not be inputs to predict their formula-derived LogS. Use this whitelist rather than calculating every available RDKit descriptor, which would include endpoint equivalents and related fragment-property descriptors.
+
+Reuse the existing ANN/SVR evaluation functions, changing only the descriptor columns. Repeat training-only scaling and selection using the **same grids and seed** for each descriptor set; do not transfer selected hyperparameters between them. Both sets use identical nested identity-group outer folds, the identical original hold-out and identical 20 repeated hold-outs. Outer fold indices and repeated assignments are checked for equality before producing comparisons. The first repeated split remains the original seed-42 hold-out. Both Allisartan/Losartan aliases remain grouped throughout.
+
+Export separate conventional nested/hold-out/final summaries, outer-fold settings, predictions, repeated metrics and convergence-warning counts. `all_descriptor_set_metrics.csv` combines the existing per-set conditional metric intervals and descriptive full-data fitting results. `paired_comparison.csv` has nested and hold-out R2/Q2, RMSE and MAE for each set, with **2,000 paired identity-group bootstrap intervals for their differences**. Both predictions receive the exact same resampled identities; use seeds 142 (nested) and 242 (hold-out). Delta means **topological minus conventional**: positive Delta_R2 favours topological indices, while negative Delta_RMSE/MAE favours topological indices. These approximate percentile intervals hold predictions fixed, do not refit/select models, and do not capture all training uncertainty. Endpoint/model comparisons are exploratory and not multiplicity-adjusted. Overlapping repeated-split paired differences are summarized by mean and sample SD, not independent-replicate confidence intervals.
+
+This is a comparison with a specific conventional **2D structural panel**, not an exhaustive comparison with every conventional descriptor, fingerprints, 3D models or an external validation dataset. LogS and Polar remain derived computational targets; good benchmark performance does not establish experimental predictive validity. The existing topological Y-randomization, applicability-domain and single-descriptor regression reports are not automatically duplicated for the conventional panel. Report this scope accurately in the manuscript and reviewer response. The larger-dataset/3D reviewer requests still require the separately planned analyses or justified responses.
+
 ## Output map (inside the new output directory)
 
 | Path | Contents |
@@ -76,6 +105,8 @@ For predictive evaluation separately select one descriptor within each outer tra
 | `repeated_holdout/` | Per-repeat metrics, mean/SD summary, predictions and full split assignments |
 | `applicability_domain/` | Protocol, per-fold coverage flags, inside/outside performance and repeated summaries |
 | `linear_regressions/` | 117 fits, residuals, descriptive equations, separately validated predictions/metrics and diagnostic PNGs |
+| `conventional_descriptor_inputs.csv`, `conventional_descriptor_protocol.json` | Generated structural predictors, definitions, RDKit version, input hash and exclusion policy |
+| `conventional_descriptor_benchmark/` | Conventional ANN/SVR predictions/settings/metrics and repeated split assignments; paired comparisons with topological models |
 | `completion.json` | Written only after all analyses finish |
 
-Individual `*_perm_*.json` checkpoints are also written. With 50 permutations there are 918 original/randomized ANN/SVR evaluations, plus the separate nested/hold-out/repeated fits. Reviewer 5 conventional-descriptor comparisons remain outside this implementation. These analyses do not enlarge the dataset or establish chemical/external independence. Numerical results, convergence warnings, limitations, manuscript tables and figures must be reviewed after the final rerun.
+Individual `*_perm_*.json` checkpoints are also written. With 50 permutations there are 918 original/randomized topological ANN/SVR evaluations, plus the separate nested/hold-out/repeated fits for both descriptor sets. These analyses do not enlarge the dataset or establish chemical/external independence. Numerical results, convergence warnings, limitations, manuscript tables and figures must be reviewed after the final rerun.

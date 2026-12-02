@@ -1,0 +1,4 @@
+__pycache__/
+*.py[cod]
+validation_results_curated*/
+validation_results_reproduced*/

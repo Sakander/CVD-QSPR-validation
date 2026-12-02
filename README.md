@@ -2,34 +2,36 @@
 
 Structure-property analysis of CAD-related and cardiovascular therapy drugs.
 
-## Corrected validation
+The runnable protocol is in [VALIDATION_README.md](VALIDATION_README.md). It includes nested identity-grouped ANN/SVR validation, an internal hold-out, Y-randomization, paired identity-group bootstrap intervals, repeated grouped hold-outs, training-only descriptor applicability domains, and regenerated single-descriptor linear regressions with residual diagnostics.
 
-See [VALIDATION_README.md](VALIDATION_README.md) for the protocol implemented in `validate_qspr.py`: nested identity-grouped validation, a retrospective internal hold-out, matched Y-randomization, and approximate bootstrap confidence intervals. Existing source data have unresolved identity/provenance problems. Outputs are provisional until those problems are corrected.
+**Results status:** `validation_results/` contains historical outputs from the earlier 100-record analysis. They do not describe the current corrected modelling dataset. The revised consolidated run and manuscript updates remain pending. The new analyses have code-level checks; these are not new manuscript results.
 
-## Installation and execution
+## Install and check
 
-Use Python 3.12; the recorded analysis used Python 3.12.14. Dependency versions are pinned in `requirements-validation.txt`, and the recorded run information is in `validation_results/run_manifest.json`.
-
-Run these commands from the repository's main directory to install the dependencies and check split isolation and the published results:
+Use Python 3.12 and the pinned dependency versions:
 
 ```bash
 python -m pip install -r requirements-validation.txt
 python test_validation.py
+python test_reviewer2_additions.py
 ```
 
-To reproduce the complete analyses:
+Checks use the current inputs, small isolation/integration fits and temporary verification outputs. They do not launch the complete ANN/SVR or permutation analyses.
+
+## Consolidated run — when ready
 
 ```bash
-python validate_qspr.py --data-dir . --out validation_results_reproduced --jobs 1 --permutations 50 --bootstrap 2000 --allow-provisional
+python validate_qspr.py --data-dir . --out validation_results_curated --jobs 1 --permutations 50 --bootstrap 2000 --repeats 20
+python test_validation.py --results-dir validation_results_curated
 ```
 
-The `--allow-provisional` flag is required by the supplied script. The full run can take substantial time because model selection is repeated within the validation folds and for each permutation. Increase `--jobs` only if your computer has sufficient resources.
+Use an empty output directory. The full run is computationally expensive; increase `--jobs` only if resources permit. The historical `--allow-provisional` option is accepted for compatibility but is no longer required. No run downloads or changes the input workbooks.
 
-Published results are in `validation_results/`. The reproduction command writes to `validation_results_reproduced/`, preserving the published files. `test_validation.py` checks the saved results in `validation_results/`.
-
-The two input workbooks must remain in the main directory with their original filenames:
+Keep both input workbooks in the repository root with their exact filenames:
 
 - `100_Drugs_13_Indices.xlsx`
 - `Drug_Properties_filled (1).xlsx`
 
-Individual `*_perm_*.json` checkpoint files are generated during reruns and are omitted from the published file selection. All 918 original and randomized evaluations are retained in `validation_results/permutation_runs.csv`.
+The workbooks retain 100 raw records. The loader excludes Co-trimoxazole (CID 358641), then groups identical CIDs or exact SMILES, yielding **99 modelling records and 98 identity groups**. Allisartan/Losartan are retained together in every split and resample. CMR is modelled once; its duplicate `Molar_Ref` column is not a separate target.
+
+The repeated analysis uses random identity-group splits, not chemical/scaffold clustering. It does not add an external dataset. Reviewer 5 conventional-descriptor comparisons and any other agreed analyses must be integrated before the final consolidated run if one run is desired.

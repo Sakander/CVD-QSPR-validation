@@ -1,58 +1,81 @@
-# Corrected QSPR validation
+# QSPR validation protocol
 
-This repository contains the revised ANN and SVR validation analyses for the supplied 100-record dataset. Results generated from the current workbooks are **provisional**, not ready for scientific resubmission: the PETN-labelled row has an incompatible structure, Allisartan and Losartan share one identity, chemical forms are mixed, and the provenance of some response columns is not supplied.
+## Current inputs and results status
 
-## Run
+The two root workbooks preserve 100 raw records. The loader excludes Co-trimoxazole (CID 358641) from single-molecule modelling, then merges identical CID or exact SMILES identities: **99 modelling records, 98 identity groups**. Allisartan/Losartan remain as two row-weighted records in one group, with identical descriptors and responses required. Grouping is a validation safeguard, not chemical standardization or a scaffold split. CMR is used once; `Molar_Ref` is not counted as an additional target. Some targets are method-specific or derived, so they must not all be described as experimental measurements.
 
-Use Python 3.12; the recorded analysis used Python 3.12.14. Install the pinned dependencies and run the checks from the repository's main directory:
+`validation_results/` contains historical 100-record outputs, not corrected-dataset results. Do not use them as replacements in the revised manuscript. The script writes new outputs to a separate empty directory. Source hashes, exact split assignments, seeds and actual runtime versions accompany every new run. The workbooks are never modified. A structural/numeric audit does not independently authenticate every source value.
+
+## Execution
+
+Use Python 3.12 and install `requirements-validation.txt` from the root:
 
 ```bash
 python -m pip install -r requirements-validation.txt
 python test_validation.py
+python test_reviewer2_additions.py
 ```
 
-The test script checks identity-group isolation, preprocessing and model-selection leakage, and the saved results in `validation_results/`.
-
-To reproduce the complete analyses in a separate output folder:
+These are verification checks, not the full scientific run. To perform the consolidated analysis when all planned code changes are ready:
 
 ```bash
-python validate_qspr.py --data-dir . --out validation_results_reproduced --jobs 1 --permutations 50 --bootstrap 2000 --allow-provisional
+python validate_qspr.py --data-dir . --out validation_results_curated --jobs 1 --permutations 50 --bootstrap 2000 --repeats 20
+python test_validation.py --results-dir validation_results_curated
 ```
 
-The explicit provisional flag is required. Run time can be substantial because tuning is repeated in each outer training set and for every permutation. The command uses one worker; increase `--jobs` only if your computer has sufficient resources. The script does not download or modify molecular data. Keep `100_Drugs_13_Indices.xlsx` and `Drug_Properties_filled (1).xlsx` in the main directory with those exact filenames.
+The output directory must be empty; use another name for another run. The optional `--allow-provisional` flag is deprecated and has no effect. The full nested ANN/SVR and permutation run can take substantial time. A run is complete only when `completion.json` exists. Tests with `--results-dir` reject outputs with different input hashes or the earlier modelling counts.
 
-Published results and the recorded run information are in `validation_results/`, including `run_manifest.json`. The reproduction command writes to `validation_results_reproduced/`, preserving the published files. The test script reads `validation_results/`; it does not automatically switch to the reproduction folder.
+## ANN/SVR protocol
 
-## Prespecified protocol
+1. Merge one-to-one on Drug, reject unmatched/missing/nonfinite data, apply the exclusion before any splits, construct identity groups, and reject conflicting descriptor/target values within identities. All downstream analyses use this same modelling table and group vector.
+2. Fix ANN widths `(4,)`, `(8,)`, `(8,4)` with 13 inputs and one output. Use ReLU, L-BFGS, alpha=0.0001, max_iter=2000, max_fun=15000, tol=0.0001, random_state=42. RBF SVR searches C={1,10}, epsilon={0.01,0.1}, gamma={scale,auto}. No target scaling or descriptor selection occurs in ANN/SVR.
+3. Internal hold-out: `GroupShuffleSplit(test_size=0.20, random_state=42)` selects 20 of 98 identity groups for testing. For the current workbooks this gives **78 training records and 21 test records**, in 78 and 20 groups respectively. This retrospective internal split is not external or historically untouched validation.
+4. Separately perform nested leave-one-identity-out validation: **98 outer folds**, 97 single-record test folds and one two-record fold. Each outer training set repeats grouped five-fold tuning. Shuffled unique identity groups use seed 42. StandardScaler is fitted inside inner training folds and refitted only on the outer training set. Neither test descriptors nor responses influence tuning or scaling.
+5. Select the candidate with the highest pooled inner out-of-fold R2, with first-candidate tie breaking. Report row-weighted pooled outer metrics. Fit a final full-data model only for descriptive R2_fit/settings; do not claim that this configuration was used in every outer fold.
+6. Bootstrap 2,000 paired identity-group samples of fixed observations/predictions, retaining both aliases together. Use percentile 2.5/97.5 limits for R2/Q2, RMSE and MAE. Seeds are 142 (nested) and 242 (hold-out). These approximate conditional intervals do not refit models or capture all training/selection uncertainty; overlapping CV training sets remain a limitation. No fitting R2 confidence intervals are supplied.
+7. Y-randomization exchanges one response per identity, keeping aliases consistent. Runs 1–50 use seeds `1042 + run`. Each shuffled response and the original response use matched nested five-fold evaluation with inner grouped five-fold tuning and training-only scaling. Compare these matched scores, not randomized five-fold scores with original LOOCV. The one-sided unadjusted p-value is `(1 + count(null >= original))/(permutations + 1)`; 50 permutations give coarse evidence with minimum 1/51.
+8. Q2 and test R2 are `1-SSE/SST`, with SST around the mean of the evaluated responses. Negative values are worse than that evaluated-set mean. This is not automatically a comparison with a separately trained mean predictor.
+9. Capture ANN convergence warnings during selection and fitting. Review and disclose counts; fixed stopping limits do not guarantee convergence. Any sensitivity analysis should be specified before interpreting results.
 
-1. Merge the two source workbooks one-to-one on Drug and reject unmatched, missing or nonfinite values. The outer merge orders rows by Drug; `split_assignments.csv` records the exact order and split. There are 100 rows and 99 identity groups in this snapshot. Group together rows sharing an identical CID or exact SMILES. Grouping is a safeguard, not a chemical identity audit or a scaffold split.
-2. Fix all hyperparameter grids, seeds and validation choices before viewing results. Preserve the original ANN search `(4,)`, `(8,)`, `(8,4)` with 13 inputs and one output. Use ReLU, L-BFGS, alpha=0.0001, max_iter=2000, max_fun=15000, tol=0.0001 and random_state=42. Use RBF SVR with C in {1,10}, epsilon in {0.01,0.1}, gamma in {scale,auto}. All 13 predictors are retained. No target scaling, feature selection or feature-importance-driven selection is performed.
-3. Retrospective internal hold-out: use GroupShuffleSplit(test_size=0.20, random_state=42). Twenty identity groups contain 21 rows, leaving 79 training rows. Only these training rows enter five-fold tuning and scaler fitting for the hold-out model. Store the test predictions once. This is a new internal split of data previously used in the study, not an external dataset or historically untouched validation set.
-4. In a separate, prespecified branch, evaluate all rows by nested leave-one-identity-out CV. There are 99 outer folds: 98 single-row test folds and one two-row test fold. Every outer training set undergoes a new grouped five-fold hyperparameter search. StandardScaler is fitted inside each inner training fold and refitted on the outer training set for prediction. No outer test responses enter selection. This reduces to nested LOOCV if all identities are unique. The full-data CV branch must not be used to change the separately fixed hold-out protocol after seeing its outcome.
-5. Within each inner search, select the candidate with the highest pooled out-of-fold R2 over the five inner folds (not the mean of five R2 values). Ties select the first listed candidate. Selection uses only outer-training data. Row-weighted metrics are used throughout; repeated aliases remain in their group, rather than being silently removed.
-6. Fit a final descriptive model on all rows, with five-fold tuning, to report R2_fit and a final architecture/hyperparameter set. This fit is not an independent performance estimate. Nested folds have their own selected configurations, exported individually. Do not claim one final architecture was used in every fold.
-7. Bootstrap 2,000 samples of identity groups with replacement, retaining paired observed and predicted values. Compute 2.5th/97.5th percentiles for R2/Q2, RMSE and MAE separately for nested predictions and hold-out predictions. Use seeds 142 and 242 respectively. These are approximate conditional intervals based on fixed predictions. They do not refit models or capture all training/model-selection variability; nested-fold predictions also share training data. No CI for apparent full-data R2_fit is supplied. Report fitting R2 descriptively and delete unsupported fitting-CI columns.
-8. Y-randomization: 50 permutations of responses across identity groups, with repeated aliases assigned the same permuted value (requires consistent responses within each identity). Seed each run with 1042+run, run=1,...,50. For each permutation, repeat an entire nested five-fold evaluation with five-fold inner tuning and training-only preprocessing. Evaluate the unpermuted response with exactly the same folds, search and metrics. This compares matched nested-five-fold scores, not a permuted-five-fold score against original LOOCV. Permutation p=(1+count(null Q2 >= observed Q2))/51, one-sided and unadjusted for multiple endpoints. Minimum p=1/51. Fifty runs provide coarse evidence, not high-precision significance estimates; a low p does not establish useful predictive accuracy.
-9. Define Q2=1-SSE/SST from pooled outer predictions, with SST computed around the mean of the evaluated responses. Use the same R2 formula for hold-out predictions. A negative score is worse than the constant mean of those evaluated responses; this is not automatically a comparison with a separately trained mean-predictor model.
-10. Capture and count ANN convergence warnings rather than globally suppressing them. Warnings mean some optimizer fits did not converge at the fixed limits. They require disclosure and a prespecified sensitivity check after data curation, not an assumption of stable convergence.
+## Reviewer 2: repeated validation
 
-## Output files
+`repeated_holdout_validation` performs 20 group-separated 80/20 splits with seeds **42–61**. ANN and SVR use exactly the same test records for every property in each repeat. Every fit repeats training-only grouped five-fold selection and scaling. Save per-repeat metrics, settings, warnings, predictions and complete assignments.
 
-- `run_manifest.json`: versions, hashes, grids, seeds and sample sizes.
-- `data_audit.json`: chemical identity and endpoint concerns detected in the supplied data.
-- `split_assignments.csv`: every drug, CID, SMILES, group and training/test allocation.
-- `nested_summary.csv`, `holdout_summary.csv`: both models and all nine response columns, with approximate bootstrap intervals.
-- `final_summary.csv`: full-data fitting R2 and selected settings.
-- `*_predictions.csv`: observed, nested, hold-out and apparent-fit predictions for each response and model.
-- `*_folds.json`: outer split row indices and independently selected parameters.
-- `permutation_runs.csv`: all original and randomized nested-five-fold scores.
-- `permutation_summary.csv`: null mean/SD/range and permutation p-values for both models.
-- `*_metrics.json`: saved per-model metric checkpoints.
+The first repeat is the original seed-42 hold-out; it is not an additional independent experiment. Mean and sample SD across overlapping repeated splits describe split sensitivity, **not confidence intervals or independent replicates**. This implements repeated validation, not chemical clustering or external validation. Changing `--repeats` is recorded in the run manifest.
 
-Individual `*_perm_*.json` checkpoint files are generated during reruns and are omitted from the published file selection. The combined `permutation_runs.csv` retains all 918 original and randomized evaluations: one original evaluation and 50 randomized evaluations for each of the 18 model/property combinations. The output filenames above are within `validation_results/` for the published results and `validation_results_reproduced/` for the reproduction command.
+## Reviewer 2: applicability domain
 
-## What this change does not establish
+`reviewer2_additions.py` defines a descriptor-space domain for each original hold-out, nested outer fold and repeated split:
 
-It fixes tuning/preprocessing leakage in these validation branches and protects against the detected repeated identity crossing folds. It does not verify compound identities, reconcile salt/neutral-parent forms, authenticate target values, establish an applicability domain, provide a chemically independent external test, enlarge the dataset, or add conventional-descriptor baselines. All values must be recomputed after correcting the source data. Do not use provisional figures as final replacements in the manuscript.
+- Fit StandardScaler to one representative per **training identity** only.
+- For each unique training identity calculate its mean distance to its five nearest other training identities in standardized 13-descriptor Euclidean space. Remove its own zero-distance neighbour; other identities with equal descriptors remain.
+- Set the cutoff to the 95th percentile of these training distances. Test compounds are inside if their mean distance to five training neighbours does not exceed the cutoff. Neither test responses nor test descriptors set the cutoff.
+- Annotate predictions and report coverage, counts and inside/outside R2, RMSE and MAE. Empty or constant-response subsets have undefined R2 with an explicit note. Repeated-split summaries include counts of defined scores; small outside subsets require caution.
 
-Method references: scikit-learn documentation on [nested cross-validation](https://scikit-learn.org/stable/auto_examples/model_selection/plot_nested_cross_validation_iris.html) and [permutation testing](https://scikit-learn.org/stable/modules/generated/sklearn.model_selection.permutation_test_score.html). The script implements grouped pooled-score evaluation explicitly rather than calling permutation_test_score.
+Domain flags do not remove rows. Allisartan/Losartan count once in domain calibration. Thirteen correlated descriptors can weight redundant directions; this is an explicit descriptor-coverage rule, not a molecular similarity/3D domain or a guarantee of prediction accuracy. Saved predictions must match the current compounds, responses and complete outer-fold records; stale outputs are rejected.
+
+## Reviewer 2: linear regressions and diagnostics
+
+Regenerate **117 separate univariate OLS fits** (13 descriptors x 9 properties), each `Y = intercept + slope * descriptor`. This does not implement multiple linear regression. Export coefficients, signed Pearson r, R2_fit, conventional residual scale SEE, RMSE_fit, MAE_fit, and approximate identity-cluster-robust coefficient SEs, confidence intervals and slope tests. The finite-sample sandwich correction uses identity groups with G-1 reference degrees of freedom; the one-slope Wald F is squared cluster t. These are exploratory, unadjusted comparisons, not multiplicity-controlled evidence.
+
+Keep row-weighted fits with both retained aliases. Export observed/fitted values, residuals (observed minus fitted), leverage, internally studentized residuals, ordinary Cook's distance and exact leave-one-identity-out deletion Cook's distance. Flags use leverage >4/n, absolute studentized residual >3, Cook's D >4/n and identity deletion Cook's D >4/G as review heuristics; never delete observations automatically.
+
+For descriptive manuscript equations select the highest full-data fitting R2 per property and export four-panel 300-dpi diagnostic plots: observed/fitted, residual/fitted, normal Q-Q, and leverage/studentized residuals. These fitted equations and plots are descriptive, not independent validation.
+
+For predictive evaluation separately select one descriptor within each outer training set by grouped five-fold pooled squared error, with seed 42 and first-candidate ties. Generate 98 outer-fold predictions and an original hold-out prediction set with training-only descriptor choice. Export selected descriptors, metrics and paired identity-group bootstrap intervals. Thus full-data descriptor selection never feeds the reported predictive scores. Normal Q-Q plots and influence diagnostics require scientific interpretation; the code does not certify OLS assumptions from a single pass/fail test.
+
+## Output map (inside the new output directory)
+
+| Path | Contents |
+| --- | --- |
+| `run_manifest.json`, `data_audit.json` | Runtime versions, input/code hashes, seeds, settings and modelling policy |
+| `split_assignments.csv` | Original hold-out assignments with names, CIDs, SMILES and groups |
+| `nested_summary.csv`, `holdout_summary.csv`, `final_summary.csv` | ANN/SVR scores, conditional intervals, final fitting settings |
+| `*_predictions.csv`, `*_folds.json`, `*_metrics.json` | Predictions and nested-selection audit records |
+| `permutation_runs.csv`, `permutation_summary.csv` | Matched original/null scores, null summaries and p-values |
+| `repeated_holdout/` | Per-repeat metrics, mean/SD summary, predictions and full split assignments |
+| `applicability_domain/` | Protocol, per-fold coverage flags, inside/outside performance and repeated summaries |
+| `linear_regressions/` | 117 fits, residuals, descriptive equations, separately validated predictions/metrics and diagnostic PNGs |
+| `completion.json` | Written only after all analyses finish |
+
+Individual `*_perm_*.json` checkpoints are also written. With 50 permutations there are 918 original/randomized ANN/SVR evaluations, plus the separate nested/hold-out/repeated fits. Reviewer 5 conventional-descriptor comparisons remain outside this implementation. These analyses do not enlarge the dataset or establish chemical/external independence. Numerical results, convergence warnings, limitations, manuscript tables and figures must be reviewed after the final rerun.

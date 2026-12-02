@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Nested, identity-grouped QSPR validation. See VALIDATION_README.md.
-Inputs are preserved. Unresolved chemical identities make this a provisional run.
+Inputs are preserved. Legacy results must not be reused for the curated dataset.
 """
 import os
 for v in ('OPENBLAS_NUM_THREADS','OMP_NUM_THREADS','MKL_NUM_THREADS'):
     os.environ[v] = '1'
 import argparse, hashlib, json, platform, time, warnings
+from importlib.metadata import version
 from pathlib import Path
 import numpy as np
 import pandas as pd
@@ -18,6 +19,7 @@ from sklearn.svm import SVR
 from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
 from sklearn.exceptions import ConvergenceWarning
 from joblib import Parallel, delayed
+from reviewer2_additions import applicability_domain_reports, linear_regression_reports
 
 SEED=42
 FEATURES=['Randic','General Randic','M1','M2','GA','AG','AZ','Harmonic','Sombor','Forgotten','ESO','SCI','General SCI']
@@ -40,7 +42,7 @@ def identity_groups(d):
         for i,val in enumerate(d[col].astype(str)):
             if val in seen: parent[root(i)]=root(seen[val])
             else: seen[val]=i
-    return pd.factorize([root(i) for i in range(len(d))])[0]
+    return pd.factorize(np.array([root(i) for i in range(len(d))]))[0]
 
 def load_data(base):
     ip=base/'100_Drugs_13_Indices.xlsx'; pp=base/'Drug_Properties_filled (1).xlsx'
@@ -52,17 +54,19 @@ def load_data(base):
     exclude = pd.to_numeric(d["CID"], errors="raise").eq(358641)
     d = d.loc[~exclude].reset_index(drop=True)
     groups=identity_groups(d)
-    assert len(d) == 99
-    assert len(np.unique(groups)) == 98
+    if len(d) != 99 or len(np.unique(groups)) != 98:
+        raise ValueError('Expected 99 modelling records and 98 identity groups')
     for g in np.unique(groups):
+        descriptors=d.loc[groups==g,FEATURES].to_numpy(float)
+        if not np.allclose(descriptors,descriptors[0]): raise ValueError('Conflicting descriptors for repeated identity')
         rows=d.loc[groups==g,PROPERTIES].to_numpy(float)
         if not np.allclose(rows,rows[0]): raise ValueError('Conflicting responses for repeated identity; curate before analysis')
-    audit={'rows':len(d),'identity_groups':int(len(np.unique(groups))),
+    audit={'raw_records':len(x),'excluded_CIDs':[358641], 'excluded_reason':'Co-trimoxazole combination excluded from single-molecule modelling', 'rows':len(d),'identity_groups':int(len(np.unique(groups))),
       'duplicate_identities':d.loc[d.CID.duplicated(False)|d.SMILES.duplicated(False),['Drug','CID','SMILES']].to_dict('records'),
       'disconnected_structures':d.loc[d.SMILES.str.contains('.',regex=False),['Drug','CID','SMILES']].to_dict('records'),
       'Molar_Ref_equals_CMR':bool(np.array_equal(d.Molar_Ref,d.CMR)),
       'Polar_CMR_ratio_range':[float((d.Polar/d.CMR).min()),float((d.Polar/d.CMR).max())],
-      'status':'PROVISIONAL: identity/chemical-form policy and endpoint provenance require curation',
+      'status':'Curated input policy applied; corrected-dataset validation must be rerun. This audit is not independent source verification.',
       'input_sha256':{p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in [ip,pp]}}
     return d,groups,audit
 
@@ -161,13 +165,57 @@ def permutation_run(d,g,prop,family,run,out):
     dump(out/f'{family}_{prop}_perm_{run:03d}.json',record)
     return record
 
+def repeated_holdout_validation(d,g,out,repeats=20):
+    """Identical group-separated test splits for every property and model.
+
+    Each split repeats training-only hyperparameter selection. Mean +/- SD across
+    overlapping splits describes split sensitivity; it is not a confidence interval.
+    """
+    if repeats < 2: raise ValueError('Use at least two repeated hold-out splits')
+    dest=Path(out)/'repeated_holdout';dest.mkdir(parents=True,exist_ok=True)
+    X=d[FEATURES].to_numpy(float);results=[];predictions=[];assignments=[]
+    for repeat in range(repeats):
+        seed=SEED+repeat
+        train,test=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=seed).split(d,groups=g))
+        if set(g[train])&set(g[test]): raise ValueError('Identity crosses repeated hold-out split')
+        assignment=d[['Drug','CID']].copy();assignment['identity_group']=g
+        assignment['Repeat']=repeat+1;assignment['Seed']=seed;assignment['split']='train'
+        assignment.loc[test,'split']='test';assignments.append(assignment)
+        for prop in PROPERTIES:
+            y=d[prop].to_numpy(float)
+            for family in ['ANN','SVR']:
+                pred,params,inner_score,warning_count=evaluate_fold(X,y,g,train,test,family)
+                results.append({'Repeat':repeat+1,'Seed':seed,'Property':prop,'Model':family,
+                    'n_train':len(train),'n_test':len(test),
+                    'train_groups':len(np.unique(g[train])),'test_groups':len(np.unique(g[test])),
+                    **metrics(y[test],pred),'params':json.dumps(params),
+                    'inner_selection_R2':inner_score,'convergence_warnings':warning_count})
+                p=d.iloc[test][['Drug','CID']].copy();p['identity_group']=g[test]
+                p['Repeat']=repeat+1;p['Seed']=seed;p['Property']=prop;p['Model']=family
+                p['observed']=y[test];p['prediction']=pred;predictions.append(p)
+        print(f'DONE repeated hold-out {repeat+1}/{repeats} (seed {seed})',flush=True)
+    scores=pd.DataFrame(results);scores.to_csv(dest/'repeat_metrics.csv',index=False)
+    summary=scores.groupby(['Property','Model'])[['R2','RMSE','MAE']].agg(['mean','std'])
+    summary.columns=[f'{metric}_{stat}' for metric,stat in summary.columns]
+    summary.reset_index().to_csv(dest/'summary.csv',index=False)
+    pd.concat(predictions,ignore_index=True).to_csv(dest/'test_predictions.csv',index=False)
+    pd.concat(assignments,ignore_index=True).to_csv(dest/'split_assignments.csv',index=False)
+    return scores
+
+
 def main():
     ap=argparse.ArgumentParser();ap.add_argument('--data-dir',type=Path,default=Path(__file__).parent)
-    ap.add_argument('--out',type=Path,default=Path('validation_results'));ap.add_argument('--jobs',type=int,default=8)
+    ap.add_argument('--out',type=Path,default=Path('validation_results_curated'));ap.add_argument('--jobs',type=int,default=8)
     ap.add_argument('--permutations',type=int,default=50);ap.add_argument('--bootstrap',type=int,default=2000)
-    ap.add_argument('--allow-provisional',action='store_true');args=ap.parse_args()
-    args.out.mkdir(parents=True,exist_ok=True);d,g,audit=load_data(args.data_dir);dump(args.out/'data_audit.json',audit)
-    if not args.allow_provisional: raise SystemExit('Dataset not chemically curated. Review data_audit.json; --allow-provisional enables explicitly provisional diagnostics.')
+    ap.add_argument('--repeats',type=int,default=20)
+    ap.add_argument('--allow-provisional',action='store_true',help='Deprecated compatibility option; no longer required.')
+    args=ap.parse_args()
+    if args.repeats < 2 or args.permutations < 2 or args.bootstrap < 20 or args.jobs == 0:
+        ap.error('Require repeats >= 2, permutations >= 2, bootstrap >= 20, jobs != 0')
+    if args.out.exists() and any(args.out.iterdir()):
+        ap.error('Output directory must be empty. Choose a new --out to preserve prior results.')
+    d,g,audit=load_data(args.data_dir)
+    args.out.mkdir(parents=True,exist_ok=True);dump(args.out/'data_audit.json',audit)
     train,test=next(GroupShuffleSplit(n_splits=1,test_size=.2,random_state=SEED).split(d,groups=g))
     assert not set(g[train])&set(g[test])
     assignments=d[['Drug','CID','SMILES']].copy();assignments['identity_group']=g;assignments['split']='train';assignments.loc[test,'split']='test'
@@ -175,9 +223,16 @@ def main():
     dump(args.out/'run_manifest.json',{'seed':SEED,'train_rows':len(train),'test_rows':len(test),'train_groups':len(np.unique(g[train])),
        'test_groups':len(np.unique(g[test])),'permutations':args.permutations,'bootstrap':args.bootstrap,
        'Python':platform.python_version(),'numpy':np.__version__,'pandas':pd.__version__,'scipy':scipy.__version__,
-       'sklearn':sklearn.__version__,'grid':GRIDS,'status':audit['status'],'input_sha256':audit['input_sha256'],
-       'source_commit':'14b5019a7676db5200b4c9cd0a412c84be138228',
-       'script_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()})
+       'sklearn':sklearn.__version__,'joblib':version('joblib'),
+       'matplotlib':version('matplotlib'),'openpyxl':version('openpyxl'),'grid':GRIDS,'status':audit['status'],'input_sha256':audit['input_sha256'],
+       'rows':len(d),'identity_groups':len(np.unique(g)),
+       'repeated_holdout':{'repeats':args.repeats,'seeds':list(range(SEED,SEED+args.repeats)),'test_fraction_groups':.2},
+       'domain':{'k':5,'training_distance_quantile':.95},
+       'linear_regressions':'13 separate univariate OLS fits per property; training-only nested descriptor selection',
+       'permutation_seeds':[SEED+1000+r for r in range(1,args.permutations+1)],
+       'bootstrap_seeds':{'nested':SEED+100,'holdout':SEED+200},
+       'script_sha256':{name:hashlib.sha256((Path(__file__).parent/name).read_bytes()).hexdigest()
+                        for name in ['validate_qspr.py','reviewer2_additions.py']}})
     jobs=[(p,m) for p in PROPERTIES for m in ['ANN','SVR']]
     result=Parallel(n_jobs=args.jobs)(delayed(main_evaluation)(d,g,p,m,train,test,args.out,args.bootstrap) for p,m in jobs)
     for label in ['holdout','nested','final']:pd.DataFrame([r[label] for r in result]).to_csv(args.out/(label+'_summary.csv'),index=False)
@@ -190,5 +245,12 @@ def main():
           'randomized_Q2_sd':float(v.std(ddof=1)),'randomized_Q2_min':float(v.min()),'randomized_Q2_max':float(v.max()),
           'p_value':float((1+(v>=real).sum())/(len(v)+1)),'n_permutations':len(v)})
     pd.DataFrame(summary).to_csv(args.out/'permutation_summary.csv',index=False)
+    repeated_holdout_validation(d,g,args.out,repeats=args.repeats)
+    print('Starting single-descriptor linear regressions and residual diagnostics',flush=True)
+    linear_regression_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,
+        bootstrap_fn=bootstrap,bootstrap_draws=args.bootstrap,seed=SEED)
+    applicability_domain_reports(d,g,train,test,args.out,FEATURES,PROPERTIES,k=5,quantile=.95)
+    dump(args.out/'completion.json',{'status':'COMPLETE','rows':len(d),'identity_groups':len(np.unique(g)),
+        'note':'Assess numerical results and convergence warnings before manuscript use.'})
     print('COMPLETE',flush=True)
 if __name__=='__main__':main()

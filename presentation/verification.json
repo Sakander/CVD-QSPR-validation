@@ -1,0 +1,302 @@
+{
+  "passed": true,
+  "model_refitting": false,
+  "frozen_inputs_verified": 4,
+  "regenerated_figures": [
+    {
+      "file": "LogP.png",
+      "pixels_match": true
+    },
+    {
+      "file": "PSA.png",
+      "pixels_match": true
+    },
+    {
+      "file": "MW.png",
+      "pixels_match": true
+    },
+    {
+      "file": "Rot-Bond.png",
+      "pixels_match": true
+    },
+    {
+      "file": "Polar.png",
+      "pixels_match": true
+    },
+    {
+      "file": "tPSA.png",
+      "pixels_match": true
+    },
+    {
+      "file": "CLogP.png",
+      "pixels_match": true
+    },
+    {
+      "file": "CMR.png",
+      "pixels_match": true
+    },
+    {
+      "file": "LogS.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-LogP.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-PSA.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-MW.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-Rot-Bonds.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-Polar.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-tPSA.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-CLogP.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-CMR.png",
+      "pixels_match": true
+    },
+    {
+      "file": "FeatureImportance-LogS.png",
+      "pixels_match": true
+    },
+    {
+      "file": "Correlation.png",
+      "pixels_match": true
+    },
+    {
+      "file": "Pipeline.png",
+      "pixels_match": true
+    },
+    {
+      "file": "ANN-scatter.png",
+      "pixels_match": true
+    },
+    {
+      "file": "SVR-scatter.png",
+      "pixels_match": true
+    },
+    {
+      "file": "ANN-vs-SVR.png",
+      "pixels_match": true
+    },
+    {
+      "file": "Heatmap.png",
+      "pixels_match": true
+    }
+  ],
+  "numerical_check": {
+    "tables": [
+      {
+        "label": "tab:statistics",
+        "rows": 13,
+        "checked_cells": 52,
+        "numeric_values": 52
+      },
+      {
+        "label": "tab:S1-correlation",
+        "rows": 13,
+        "checked_cells": 169,
+        "numeric_values": 169
+      },
+      {
+        "label": "tab:S2-vif",
+        "rows": 13,
+        "checked_cells": 39,
+        "numeric_values": 13
+      },
+      {
+        "label": "tab:y randomization",
+        "rows": 18,
+        "checked_cells": 72,
+        "numeric_values": 90
+      },
+      {
+        "label": "tab:ANN results",
+        "rows": 9,
+        "checked_cells": 27,
+        "numeric_values": 36
+      },
+      {
+        "label": "tab:ANN-RMSE",
+        "rows": 9,
+        "checked_cells": 27,
+        "numeric_values": 30
+      },
+      {
+        "label": "tab:model_complexity",
+        "rows": 9,
+        "checked_cells": 45,
+        "numeric_values": 66
+      },
+      {
+        "label": "tab:svr_params",
+        "rows": 9,
+        "checked_cells": 27,
+        "numeric_values": 18
+      },
+      {
+        "label": "tab:svr results",
+        "rows": 9,
+        "checked_cells": 27,
+        "numeric_values": 36
+      },
+      {
+        "label": "tab:svr_rmse_mae",
+        "rows": 9,
+        "checked_cells": 18,
+        "numeric_values": 18
+      },
+      {
+        "label": "tab:holdout_results",
+        "rows": 18,
+        "checked_cells": 54,
+        "numeric_values": 162
+      },
+      {
+        "label": "tab:pred1",
+        "rows": 70,
+        "checked_cells": 560,
+        "numeric_values": 560
+      },
+      {
+        "label": "tab:pred2",
+        "rows": 70,
+        "checked_cells": 700,
+        "numeric_values": 700
+      },
+      {
+        "label": "tab:pred3",
+        "rows": 29,
+        "checked_cells": 232,
+        "numeric_values": 232
+      },
+      {
+        "label": "tab:pred4",
+        "rows": 29,
+        "checked_cells": 290,
+        "numeric_values": 290
+      },
+      {
+        "label": "tab:LogP",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:PSA",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:MW",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:Rot-Bond",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:Polar",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:tPSA",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:CLogP",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:CMR",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:LogS",
+        "rows": 13,
+        "checked_cells": 91,
+        "numeric_values": 78
+      },
+      {
+        "label": "tab:slr_validation",
+        "rows": 18,
+        "checked_cells": 54,
+        "numeric_values": 162
+      },
+      {
+        "label": "tab:slr_diagnostics",
+        "rows": 9,
+        "checked_cells": 36,
+        "numeric_values": 36
+      },
+      {
+        "label": "tab:repeated_validation",
+        "rows": 18,
+        "checked_cells": 54,
+        "numeric_values": 108
+      },
+      {
+        "label": "tab:scaffold_validation",
+        "rows": 18,
+        "checked_cells": 54,
+        "numeric_values": 162
+      },
+      {
+        "label": "tab:domain_validation",
+        "rows": 18,
+        "checked_cells": 108,
+        "numeric_values": 108
+      },
+      {
+        "label": "tab:conventional_validation",
+        "rows": 18,
+        "checked_cells": 90,
+        "numeric_values": 126
+      }
+    ],
+    "changes": [],
+    "equations": 9,
+    "no_model_refitting": true,
+    "total_numeric_values": 3894,
+    "input_sha256": {
+      "100_Drugs_13_Indices.xlsx": "dade3c0a986eb534c0d8120d172872f2bddef43a6822c823b15049e285933a34",
+      "Drug_Properties_filled (1).xlsx": "41e7279c70b513fbc1a0e1e7d7c8a406ee6e7a16a076a72874a936a55025ffd9"
+    },
+    "included_graphics": 27,
+    "historical_date_claim_removed": true,
+    "retrospective_notice": true,
+    "limitations": "Checks cover numerical table cells, coefficient values, input hashes and figure paths. They do not prove editorial completeness or compile LaTeX; static Tables 1, 2 and 27 and narrative require human review.",
+    "passed": true
+  },
+  "latex_compilation": "Not performed. Compile manuscript/main.tex with an installed TeX distribution providing elsarticle and the packages in its preamble.",
+  "static_assets": "Supplied illustrative diagrams and SLR diagnostic PNGs are retained. Tables 1, 2 and 27 and narrative remain approved editorial inputs."
+}
